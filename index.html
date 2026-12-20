@@ -1,1 +1,321 @@
 
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>J'y serai ! – 20e Fête du Canard (Festival GAPATA)</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #052118;
+      color: #ffffff;
+      margin: 0;
+      padding: 20px 14px;
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+    }
+    .card {
+      background: #0B3D2E;
+      border: 2px solid #F5C542;
+      border-radius: 20px;
+      padding: 24px 20px;
+      max-width: 460px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 14px 35px rgba(0, 0, 0, 0.45);
+      align-self: flex-start;
+    }
+    h1 {
+      color: #F5C542;
+      margin: 0 0 6px;
+      font-size: 1.65rem;
+      letter-spacing: 0.5px;
+    }
+    .subtitle {
+      color: #C8E6C9;
+      font-size: 0.95rem;
+      margin-bottom: 18px;
+    }
+    label {
+      display: block;
+      text-align: left;
+      font-size: 0.85rem;
+      color: #F5C542;
+      font-weight: bold;
+      margin: 12px 0 6px;
+    }
+    input[type="text"], input[type="file"] {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid #F5C542;
+      background: #052118;
+      color: #ffffff;
+      font-size: 1rem;
+    }
+    input[type="file"]::file-selector-button {
+      background: #F5C542;
+      color: #052118;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-weight: bold;
+      margin-right: 10px;
+      cursor: pointer;
+    }
+    button, .btn {
+      display: block;
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: bold;
+      cursor: pointer;
+      text-decoration: none;
+      margin-top: 12px;
+      transition: transform 0.1s ease, opacity 0.2s ease;
+    }
+    button:active, .btn:active { transform: scale(0.98); }
+    .btn-primary { background: #F5C542; color: #052118; }
+    .btn-wa { background: #25D366; color: #ffffff; }
+    .btn-outline {
+      background: transparent;
+      color: #F5C542;
+      border: 1px solid #F5C542;
+      font-size: 0.92rem;
+      padding: 11px;
+    }
+    #preview-container {
+      display: none;
+      margin-top: 22px;
+      padding-top: 18px;
+      border-top: 1px solid rgba(245, 197, 66, 0.35);
+    }
+    canvas {
+      width: 100%;
+      height: auto;
+      border-radius: 12px;
+      border: 2px solid #F5C542;
+      display: block;
+      background: #052118;
+    }
+    .note {
+      font-size: 0.8rem;
+      color: #A5D6A7;
+      margin-top: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Festival GAPATA 2027</h1>
+    <div class="subtitle">20e Fête du Canard • Énampore (5–7 février)</div>
+
+    <form id="poster-form">
+      <label for="name">1. Votre prénom ou nom</label>
+      <input type="text" id="name" placeholder="Ex : Adrien Manga" required maxlength="28">
+
+      <label for="photo">2. Votre photo (portrait recommandé)</label>
+      <input type="file" id="photo" accept="image/*" required>
+
+      <button type="submit" class="btn-primary">Générer mon affiche « J'y serai ! »</button>
+    </form>
+
+    <div id="preview-container">
+      <canvas id="poster-canvas" width="1080" height="1080"></canvas>
+      <a id="download-btn" class="btn btn-primary" download="festival-gapata-2027.jpg">📥 Télécharger l'affiche</a>
+      <button type="button" id="share-native-btn" class="btn btn-wa">💬 Partager l'affiche (WhatsApp / Statut)</button>
+      <a id="wa-link-btn" class="btn btn-outline" target="_blank" rel="noopener">Envoyer le lien d'invitation sur WhatsApp</a>
+    </div>
+
+    <div class="note">
+      Création instantanée sur votre téléphone — aucune photo n'est envoyée sur un serveur.
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById('poster-form');
+    const canvas = document.getElementById('poster-canvas');
+    const ctx = canvas.getContext('2d');
+    const previewContainer = document.getElementById('preview-container');
+    const downloadBtn = document.getElementById('download-btn');
+    const shareNativeBtn = document.getElementById('share-native-btn');
+    const waLinkBtn = document.getElementById('wa-link-btn');
+
+    let latestBlob = null;
+
+    // Fonction utilitaire pour dessiner un rectangle aux coins arrondis
+    function drawRoundedRect(ctx, x, y, width, height, radius) {
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.lineTo(x + width - radius, y);
+      ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+      ctx.lineTo(x + width, y + height - radius);
+      ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+      ctx.lineTo(x + radius, y + height);
+      ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+      ctx.lineTo(x, y + radius);
+      ctx.quadraticCurveTo(x, y, x + radius, y);
+      ctx.closePath();
+    }
+
+    // Génère l'affiche en 1080x1080 px
+    function generatePoster(img, rawName) {
+      const W = 1080;
+      const H = 1080;
+      const name = (rawName || 'Invité').trim().slice(0, 28).toUpperCase();
+
+      // 1. Fond dégradé vert forêt
+      const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+      bgGrad.addColorStop(0, '#0B3D2E');
+      bgGrad.addColorStop(1, '#052118');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      // 2. Dégradé doré réutilisable
+      const goldGrad = ctx.createLinearGradient(0, 0, W, 0);
+      goldGrad.addColorStop(0, '#F5C542');
+      goldGrad.addColorStop(1, '#E09F1F');
+
+      // Bordure dorée arrondie
+      ctx.strokeStyle = goldGrad;
+      ctx.lineWidth = 8;
+      drawRoundedRect(ctx, 28, 28, W - 56, H - 56, 32);
+      ctx.stroke();
+
+      // 3. En-tête
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      ctx.fillStyle = '#F5C542';
+      ctx.font = 'bold 28px Arial, Helvetica, sans-serif';
+      ctx.fillText('20e ÉDITION • ÉNAMPORE, ZIGUINCHOR', W / 2, 95);
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '900 66px Arial, Helvetica, sans-serif';
+      ctx.fillText('FESTIVAL GAPATA', W / 2, 165);
+
+      ctx.fillStyle = '#E8F5E9';
+      ctx.font = 'bold 32px Arial, Helvetica, sans-serif';
+      ctx.fillText('FÊTE DU CANARD • 5, 6 & 7 FÉVRIER 2027', W / 2, 222);
+
+      // 4. Photo circulaire centrée (recadrage "cover" sans déformation)
+      const cx = W / 2;
+      const cy = 495;
+      const radius = 220;
+
+      // Anneau doré derrière la photo
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius + 12, 0, Math.PI * 2);
+      ctx.strokeStyle = goldGrad;
+      ctx.lineWidth = 12;
+      ctx.stroke();
+
+      // Clip circulaire + dessin de l'image
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.clip();
+
+      const scale = Math.max((radius * 2) / img.width, (radius * 2) / img.height);
+      const drawW = img.width * scale;
+      const drawH = img.height * scale;
+      const drawX = cx - drawW / 2;
+      // Légère remontée pour mieux cadrer les visages sur les portraits
+      const drawY = cy - drawH / 2 - (drawH > drawW ? (drawH - radius * 2) * 0.12 : 0);
+
+      ctx.drawImage(img, drawX, drawY, drawW, drawH);
+      ctx.restore();
+
+      // 5. Bandeau "J'Y SERAI !"
+      ctx.fillStyle = goldGrad;
+      drawRoundedRect(ctx, 300, 745, 480, 74, 37);
+      ctx.fill();
+
+      ctx.fillStyle = '#052118';
+      ctx.font = '900 38px Arial, Helvetica, sans-serif';
+      ctx.fillText("J'Y SERAI !", W / 2, 783);
+
+      // 6. Nom du participant (taille ajustée automatiquement si le nom est long)
+      ctx.fillStyle = '#FFFFFF';
+      const fontSize = name.length > 20 ? 42 : name.length > 14 ? 48 : 54;
+      ctx.font = `bold ${fontSize}px Arial, Helvetica, sans-serif`;
+      ctx.fillText(name, W / 2, 888);
+
+      // 7. Ligne de séparation et pied de page
+      ctx.strokeStyle = 'rgba(245, 197, 66, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(180, 942);
+      ctx.lineTo(900, 942);
+      ctx.stroke();
+
+      ctx.fillStyle = '#C8E6C9';
+      ctx.font = '26px Arial, Helvetica, sans-serif';
+      ctx.fillText('Crée ton affiche & précommande sur GAPATA BOOST', W / 2, 992);
+
+      // 8. Export JPEG pour téléchargement & partage
+      canvas.toBlob((blob) => {
+        latestBlob = blob;
+        const url = URL.createObjectURL(blob);
+        downloadBtn.href = url;
+      }, 'image/jpeg', 0.92);
+
+      const pageUrl = window.location.href;
+      const shareText = encodeURIComponent(
+        `🦆 Je serai à la 20e édition de la Fête du Canard (Festival GAPATA) à Énampore du 5 au 7 février 2027 ! Crée ton affiche ici : ${pageUrl}`
+      );
+      waLinkBtn.href = `https://wa.me/?text=${shareText}`;
+
+      previewContainer.style.display = 'block';
+      previewContainer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const nameInput = document.getElementById('name').value;
+      const fileInput = document.getElementById('photo');
+      const file = fileInput.files[0];
+
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const img = new Image();
+        img.onload = () => generatePoster(img, nameInput);
+        img.onerror = () => alert("Impossible de lire cette image. Essayez une autre photo.");
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    // Partage natif sur mobile (envoie directement l'image vers WhatsApp / Statut)
+    shareNativeBtn.addEventListener('click', async () => {
+      if (!latestBlob) return;
+      const file = new File([latestBlob], 'festival-gapata-2027.jpg', { type: 'image/jpeg' });
+      const text = `🦆 Je serai à la 20e Fête du Canard (Festival GAPATA) à Énampore du 5 au 7 février 2027 ! Crée ton affiche ici : ${window.location.href}`;
+
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({
+            files: [file],
+            title: 'Festival GAPATA 2027',
+            text: text
+          });
+        } catch (err) {
+          // L'utilisateur a annulé le partage
+        }
+      } else {
+        // Fallback sur ordinateur ou navigateur ne supportant pas le partage de fichier
+        downloadBtn.click();
+        alert("L'affiche a été téléchargée ! Ouvrez WhatsApp pour l'ajouter à votre statut ou l'envoyer.");
+      }
+    });
+  </script>
+</body>
+</html>
